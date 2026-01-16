@@ -1,0 +1,372 @@
+# Automated Book Generation System
+
+A modular and scalable book generation system that uses AI to create complete books with human-in-the-loop feedback at every stage. The system supports outline generation, chapter-by-chapter writing with context chaining, and final compilation into multiple formats.
+
+## 🎯 Project Overview
+
+This system automates the book writing process while maintaining quality through editor feedback loops at each stage:
+
+1. **Outline Generation Stage**: Creates book outline with editor review and revision
+2. **Chapter Generation Stage**: Writes chapters sequentially with context from previous chapters
+3. **Final Compilation Stage**: Compiles all chapters into professional .docx and .txt formats
+
+## 🛠️ Tech Stack
+
+| Component | Tool |
+|-----------|------|
+| **Automation Engine** | Python Scripts |
+| **Database** | Supabase (PostgreSQL) |
+| **AI Model** | OpenAI GPT-4 Turbo |
+| **Input Source** | CSV/Excel Files |
+| **Notifications** | Email (SMTP) & MS Teams Webhooks |
+| **Output Files** | .docx, .txt |
+
+## 📋 Features
+
+- ✅ **Human-in-the-Loop Feedback**: Editor can review and provide notes at outline and chapter stages
+- ✅ **Context Chaining**: Each chapter uses summaries of previous chapters for consistency
+- ✅ **Conditional Gating**: Workflow pauses until required input is provided
+- ✅ **Multi-format Export**: Generates professional DOCX and plain text files
+- ✅ **Notification System**: Email and MS Teams alerts for key workflow events
+- ✅ **Database Tracking**: Complete audit trail of all operations
+- ✅ **Batch Processing**: Process multiple books from CSV/Excel input
+
+## 📁 Project Structure
+
+```
+sunny/
+├── config.py                 # Configuration management
+├── database.py               # Supabase database operations
+├── database_schema.py        # Database schema and setup instructions
+├── ai_service.py            # OpenAI GPT integration
+├── outline_generator.py     # Outline generation with feedback loop
+├── chapter_generator.py     # Chapter generation with context chaining
+├── book_compiler.py         # Final book compilation and export
+├── notifications.py         # Email and MS Teams notifications
+├── main.py                  # Main orchestrator CLI
+├── input_processor.py       # CSV/Excel batch processor
+├── example_input.csv        # Example input file
+├── requirements.txt         # Python dependencies
+├── env_template.txt         # Environment variables template
+└── output/                  # Generated books (created automatically)
+```
+
+## 🚀 Setup Instructions
+
+### 1. Install Dependencies
+
+```bash
+# Install Python dependencies
+pip install -r requirements.txt
+```
+
+### 2. Set Up Supabase Database
+
+1. Create a free account at [supabase.com](https://supabase.com)
+2. Create a new project
+3. Go to SQL Editor and run the schema from `database_schema.py`:
+
+```bash
+python database_schema.py
+```
+
+4. Copy the SQL output and execute it in Supabase SQL Editor
+5. Get your project URL and API key from Project Settings > API
+
+### 3. Configure Environment Variables
+
+1. Create a `.env` file in the project root:
+
+```bash
+# Copy from template
+cp env_template.txt .env
+```
+
+2. Fill in your credentials:
+
+```env
+SUPABASE_URL=your_supabase_url_here
+SUPABASE_KEY=your_supabase_anon_key_here
+OPENAI_API_KEY=your_openai_api_key_here
+
+# Optional: Email notifications
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=your_email@gmail.com
+SMTP_PASSWORD=your_app_password_here
+NOTIFICATION_EMAIL=recipient@example.com
+
+# Optional: MS Teams notifications
+TEAMS_WEBHOOK_URL=your_teams_webhook_url_here
+```
+
+### 4. Verify Setup
+
+```bash
+# Test by creating a book project
+python main.py create "Test Book" "Create a short outline with 3 chapters"
+```
+
+## 📖 Usage
+
+### Method 1: Command Line Interface
+
+#### Create a New Book Project
+
+```bash
+python main.py create "Book Title" "Initial notes for outline generation"
+```
+
+This returns a `book_id` that you'll use for subsequent commands.
+
+#### Run the Workflow
+
+```bash
+python main.py run <book_id>
+```
+
+The workflow will:
+1. Generate outline (if not exists)
+2. Wait for outline approval in database
+3. Generate all chapters sequentially
+4. Compile final book
+
+#### Check Status
+
+```bash
+python main.py status <book_id>
+```
+
+### Method 2: Batch Processing from CSV/Excel
+
+1. Create an input file (see `example_input.csv`):
+
+```csv
+title,notes_on_outline_before,status_outline_notes,chapter_notes_status,final_review_notes_status
+"My Book Title","Create outline with 10 chapters",no_notes_needed,no_notes_needed,no_notes_needed
+```
+
+2. Process the file:
+
+```bash
+python input_processor.py example_input.csv
+```
+
+## 🔄 Workflow Logic
+
+### Stage 1: Outline Generation
+
+| Field | Values | Behavior |
+|-------|--------|----------|
+| `notes_on_outline_before` | Text | **Required** - Workflow pauses if missing |
+| `outline` | Auto-generated | Generated by AI |
+| `status_outline_notes` | `yes` | Wait for editor notes in `notes_on_outline_after` |
+| | `no_notes_needed` | ✅ Proceed to chapters |
+| | `no` or empty | ⏸️ Pause workflow |
+
+### Stage 2: Chapter Generation
+
+| Field | Values | Behavior |
+|-------|--------|----------|
+| `chapter_notes_status` | `yes` | Wait for notes on current chapter |
+| | `no_notes_needed` | ✅ Continue generating |
+| | `no` or empty | ⏸️ Pause workflow |
+| `chapter_notes` | Text (per chapter) | Regenerate chapter with feedback |
+
+**Context Chaining**: Each chapter N receives summaries of chapters 1 to N-1 for consistency.
+
+### Stage 3: Final Compilation
+
+| Field | Values | Behavior |
+|-------|--------|----------|
+| `final_review_notes_status` | `no_notes_needed` | ✅ Compile book |
+| | `yes` | Compile (future: wait for notes) |
+| | `no` or empty | ⏸️ Pause workflow |
+
+## 📊 Database Schema
+
+### Tables
+
+1. **books**: Main book records with status tracking
+2. **chapters**: Individual chapters with content and summaries
+3. **workflow_logs**: Audit trail of all operations
+
+### Key Fields
+
+- **book_id**: UUID primary key
+- **title**: Book title
+- **outline**: AI-generated outline
+- **status_outline_notes**: Gating logic for outline stage
+- **chapter_notes_status**: Gating logic for chapter stage
+- **final_review_notes_status**: Gating logic for compilation
+- **book_output_status**: Overall completion status
+
+## 📧 Notifications
+
+The system sends notifications for:
+
+- ✉️ Outline ready for review
+- ✉️ Waiting for editor notes
+- ✉️ Chapter completed
+- ✉️ All chapters completed
+- ✉️ Book compiled successfully
+- ✉️ Errors or pauses
+
+Configure SMTP or MS Teams webhook in `.env` to enable.
+
+## 🔍 Research Integration Options
+
+The system is designed to support research-backed content. Three approaches:
+
+### Option A: Web Search APIs
+```python
+# Integrate SerpAPI, Brave Search, or Bing Search
+# Pass top results as context to GPT
+```
+
+### Option B: Custom Data Sources
+```python
+# Scrape Wikipedia, Investopedia, PubMed
+# Store in Supabase or vector DB
+# Retrieve relevant snippets for each chapter
+```
+
+### Option C: OpenAI Web Search Models
+```python
+# Use GPT-4 with web search enabled
+# Model automatically searches and cites sources
+```
+
+## 📤 Output Files
+
+Generated books are saved in the `output/` directory:
+
+- **DOCX**: Professionally formatted with:
+  - Title page
+  - Table of contents
+  - Chapter headings
+  - Page breaks
+  - 1.5 line spacing
+
+- **TXT**: Plain text version with:
+  - Formatted headers
+  - Chapter separators
+  - Easy to read structure
+
+## 🎥 Example Workflow
+
+```bash
+# 1. Create book project
+python main.py create "Guide to Python" "Create outline covering basics, OOP, and advanced topics"
+# Returns: book_id = abc-123...
+
+# 2. Update status in Supabase to approve outline
+# Set status_outline_notes = 'no_notes_needed'
+# Set chapter_notes_status = 'no_notes_needed'
+# Set final_review_notes_status = 'no_notes_needed'
+
+# 3. Run workflow
+python main.py run abc-123...
+
+# 4. Check output
+ls output/
+# Guide_to_Python_20260117_143022.docx
+# Guide_to_Python_20260117_143022.txt
+```
+
+## 🐛 Troubleshooting
+
+### Common Issues
+
+1. **"Missing required environment variables"**
+   - Check your `.env` file has all required fields
+   - Verify SUPABASE_URL, SUPABASE_KEY, and OPENAI_API_KEY
+
+2. **"Workflow paused at outline stage"**
+   - Ensure `notes_on_outline_before` is provided
+   - Check `status_outline_notes` is set correctly in database
+
+3. **"Cannot proceed to chapters"**
+   - Verify `status_outline_notes = 'no_notes_needed'` in database
+   - Confirm outline exists
+
+4. **Rate limits from OpenAI**
+   - Add delays between API calls
+   - Consider using GPT-3.5-turbo for testing
+
+## 🔧 Customization
+
+### Change AI Model
+
+Edit `config.py`:
+```python
+OPENAI_MODEL = 'gpt-3.5-turbo'  # Faster, cheaper
+# or
+OPENAI_MODEL = 'gpt-4-turbo-preview'  # Better quality
+```
+
+### Adjust Chapter Length
+
+Edit `ai_service.py`, line ~120:
+```python
+user_prompt += "Write a comprehensive chapter (2000-3000 words)..."
+# Change word count as needed
+```
+
+### Add PDF Export
+
+Install additional dependency:
+```bash
+pip install python-docx2pdf
+```
+
+Add to `book_compiler.py`:
+```python
+from docx2pdf import convert
+convert(docx_path, pdf_path)
+```
+
+## 📝 Notes for Reviewers
+
+### What's Implemented
+
+- ✅ Complete modular architecture
+- ✅ Full feedback loop at outline stage
+- ✅ Full feedback loop at chapter stage
+- ✅ Context chaining with chapter summaries
+- ✅ Conditional gating logic (yes/no/no_notes_needed)
+- ✅ Supabase integration with full schema
+- ✅ Multi-format export (DOCX, TXT)
+- ✅ Notification system (Email + Teams)
+- ✅ Batch processing from CSV/Excel
+- ✅ Complete audit logging
+- ✅ CLI and programmatic interfaces
+
+### Architecture Highlights
+
+1. **Modular Design**: Each component (outline, chapters, compilation) is independent
+2. **Database-Driven**: All state in Supabase, supports distributed processing
+3. **Scalable**: Can process multiple books in parallel
+4. **Production-Ready**: Error handling, logging, notifications
+5. **Extensible**: Easy to add new features (PDF, web search, etc.)
+
+### Better Approaches for Scale
+
+1. **Queue-Based Processing**: Use Celery + Redis for async task processing
+2. **Vector Database**: Add Pinecone/Weaviate for semantic chapter search
+3. **Caching**: Cache outlines and summaries to reduce API calls
+4. **Versioning**: Track outline/chapter versions for rollback
+5. **Web Interface**: Build React/Next.js frontend for easier editing
+
+## 📄 License
+
+This project is for demonstration purposes for the Kickstart Alpha/Bravo trial task.
+
+## 👤 Author
+
+Created for Kickstart Coding Trial Task
+Date: January 2026
+
+---
+
+**For questions or issues, please check the code comments or create an issue.**
